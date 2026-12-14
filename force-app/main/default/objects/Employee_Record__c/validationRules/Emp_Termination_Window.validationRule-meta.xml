@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Emp_Termination_Window</fullName>
+    <active>true</active>
+    <description>Termination date cannot precede the hire date or be more than 90 days ahead. Interns cannot have a termination date.</description>
+    <errorConditionFormula>AND(
+  NOT(ISBLANK(Termination_Date__c)),
+  OR(
+    Termination_Date__c &lt; Hire_Date__c,
+    Termination_Date__c &gt; TODAY() + 90,
+    ISPICKVAL(Employment_Type__c, 'Intern')
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Termination_Date__c</errorDisplayField>
+    <errorMessage>Termination Date must be on or after Hire Date, no more than 90 days from today, and is not allowed for interns.</errorMessage>
+</ValidationRule>

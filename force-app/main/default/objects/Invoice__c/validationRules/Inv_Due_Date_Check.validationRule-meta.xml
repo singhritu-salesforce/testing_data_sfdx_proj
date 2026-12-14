@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Due_Date_Check</fullName>
+    <active>true</active>
+    <description>Due date cannot be before the invoice date, and any invoice that has left Draft must carry a due date.</description>
+    <errorConditionFormula>OR(
+  /* due date must not precede invoice date */
+  AND(
+    NOT(ISBLANK(Invoice_Date__c)),
+    NOT(ISBLANK(Due_Date__c)),
+    Due_Date__c &lt; Invoice_Date__c
+  ),
+  /* sent, paid or overdue invoices need a due date */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    NOT(ISPICKVAL(Status__c, 'Void')),
+    ISBLANK(Due_Date__c)
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Due_Date__c</errorDisplayField>
+    <errorMessage>Due Date must be on or after the Invoice Date, and is required once the invoice is no longer a draft.</errorMessage>
+</ValidationRule>

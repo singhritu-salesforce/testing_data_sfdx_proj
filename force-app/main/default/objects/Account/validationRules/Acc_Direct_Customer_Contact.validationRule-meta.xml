@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Acc_Direct_Customer_Contact</fullName>
+    <active>true</active>
+    <description>Direct customers must have a phone number, and a website, when given, must look like a domain.</description>
+    <errorConditionFormula>AND(
+  ISPICKVAL(Type, 'Customer - Direct'),
+  OR(
+    ISBLANK(Phone),
+    AND(
+      NOT(ISBLANK(Website)),
+      NOT(REGEX(Website, '^(https?://)?([A-Za-z0-9-]+[.])+[A-Za-z]{2,}(/.*)?$'))
+    )
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Phone</errorDisplayField>
+    <errorMessage>Direct customers need a phone number and a valid website.</errorMessage>
+</ValidationRule>

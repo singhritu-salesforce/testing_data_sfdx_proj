@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Opp_Closed_Won_Requirements</fullName>
+    <active>false</active>
+    <description>Closed Won deals need a positive amount, and the close date cannot be in the future.</description>
+    <errorConditionFormula>AND(ISPICKVAL(StageName, 'Closed Won'), OR(ISBLANK(Amount), Amount &lt;= 0, CloseDate &gt; TODAY()))</errorConditionFormula>
+    <errorDisplayField>Amount</errorDisplayField>
+    <errorMessage>Closed Won opportunities need an amount above zero and a close date that is not in the future.</errorMessage>
+</ValidationRule>

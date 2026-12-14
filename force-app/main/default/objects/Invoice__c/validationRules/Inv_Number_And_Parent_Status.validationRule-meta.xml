@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Number_And_Parent_Status</fullName>
+    <active>true</active>
+    <description>Invoice number must match INV-NNNNNN. Expired or terminated agreements cannot get new or re-priced invoices. Paid invoices cannot be disputed. Non-draft, non-void invoices need a positive amount.</description>
+    <errorConditionFormula>OR(
+  /* invoice number format, e.g. INV-004217 */
+  NOT(REGEX(Name, 'INV-[0-9]{6}')),
+  /* parent agreement must still be live when creating or re-pricing */
+  AND(
+    OR(
+      ISPICKVAL(Service_Agreement__r.Status__c, 'Expired'),
+      ISPICKVAL(Service_Agreement__r.Status__c, 'Terminated')
+    ),
+    OR(ISNEW(), ISCHANGED(Amount__c))
+  ),
+  /* a paid invoice is settled, so it cannot be disputed */
+  AND(ISPICKVAL(Status__c, 'Paid'), Is_Disputed__c),
+  /* real invoices need a positive amount */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    NOT(ISPICKVAL(Status__c, 'Void')),
+    OR(ISBLANK(Amount__c), Amount__c &lt;= 0)
+  )
+)</errorConditionFormula>
+    <errorMessage>This invoice cannot be saved. Check that the number follows the INV-NNNNNN pattern, that the parent service agreement is not Expired or Terminated when creating or re-pricing an invoice, that a Paid invoice is not marked as disputed, and that any invoice beyond Draft (other than Void) has an amount greater than zero.</errorMessage>
+</ValidationRule>

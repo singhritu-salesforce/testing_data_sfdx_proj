@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Exp_Category_Policy</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+  /* big equipment buys need a real justification */
+  AND(ISPICKVAL(Category__c, 'Equipment'), Total_Amount__c &gt; 2000, LEN(Justification__c) &lt; 50),
+  /* interns have a training cap */
+  AND(ISPICKVAL(Category__c, 'Training'), ISPICKVAL(Employee__r.Employment_Type__c, 'Intern'), Total_Amount__c &gt; 500),
+  /* no new expenses against closed projects */
+  AND(
+    ISNEW(),
+    NOT(ISBLANK(Project__c)),
+    OR(ISPICKVAL(Project__r.Status__c, 'Cancelled'), ISPICKVAL(Project__r.Status__c, 'Completed'))
+  ),
+  /* "Other" always needs an explanation */
+  AND(ISPICKVAL(Category__c, 'Other'), ISBLANK(Justification__c)),
+  Total_Amount__c &lt; 0
+)</errorConditionFormula>
+    <errorMessage>Expense report violates policy. Equipment over 2,000 needs a justification of at least 50 characters. Training over 500 is not allowed for interns. New expenses cannot be filed against Cancelled or Completed projects. The Other category needs a justification. Totals cannot be negative.</errorMessage>
+</ValidationRule>
