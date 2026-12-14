@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Locked_After_Payment</fullName>
+    <active>true</active>
+    <description>Paid invoices freeze money, date and tax fields. Paid can only move to Void, by an administrator. Void is terminal. Paid needs a sensible Paid Date and the date is only valid on Paid invoices. Users with Invoice_Override can edit frozen fields.</description>
+    <errorConditionFormula>OR(
+  /* branch 1: once Paid, money, timing and tax fields are frozen */
+  AND(
+    NOT(ISNEW()),
+    NOT($Permission.Invoice_Override),
+    ISPICKVAL(PRIORVALUE(Status__c), 'Paid'),
+    OR(
+      ISCHANGED(Amount__c),
+      ISCHANGED(Tax_Amount__c),
+      ISCHANGED(Discount_Percent__c),
+      ISCHANGED(Invoice_Date__c),
+      ISCHANGED(Due_Date__c),
+      ISCHANGED(Currency_Code__c),
+      ISCHANGED(Payment_Terms__c),
+      ISCHANGED(Tax_Exempt__c),
+      ISCHANGED(PO_Number__c)
+    )
+  ),
+
+  /* branch 2: Paid can only move to Void, and only an administrator
+     may do it */
+  AND(
+    NOT(ISNEW()),
+    ISPICKVAL(PRIORVALUE(Status__c), 'Paid'),
+    ISCHANGED(Status__c),
+    OR(
+      NOT(ISPICKVAL(Status__c, 'Void')),
+      $Profile.Name &lt;&gt; 'System Administrator'
+    )
+  ),
+
+  /* branch 3: Void is terminal, nothing important may change */
+  AND(
+    NOT(ISNEW()),
+    NOT($Permission.Invoice_Override),
+    ISPICKVAL(PRIORVALUE(Status__c), 'Void'),
+    OR(
+      ISCHANGED(Status__c),
+      ISCHANGED(Amount__c),
+      ISCHANGED(Due_Date__c),
+      ISCHANGED(Approval_Level__c)
+    )
+  ),
+
+  /* branch 4: a Paid invoice needs a Paid Date that is not in the future
+     and not before the invoice date */
+  AND(
+    ISPICKVAL(Status__c, 'Paid'),
+    OR(
+      ISBLANK(Paid_Date__c),
+      Paid_Date__c &gt; TODAY(),
+      AND(NOT(ISBLANK(Invoice_Date__c)), Paid_Date__c &lt; Invoice_Date__c)
+    )
+  ),
+
+  /* branch 5: a Paid Date on a non-Paid invoice is stale data */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Paid')),
+    NOT(ISPICKVAL(Status__c, 'Void')),
+    NOT(ISBLANK(Paid_Date__c))
+  )
+)</errorConditionFormula>
+    <errorMessage>This invoice cannot be saved.&#10;&#10;Paid invoices are frozen: amount, tax, discount, dates, currency, terms and PO number cannot change.&#10;Paid can only move to Void, by an administrator.&#10;Void is final.&#10;Paid needs a Paid Date that is not in the future.</errorMessage>
+</ValidationRule>

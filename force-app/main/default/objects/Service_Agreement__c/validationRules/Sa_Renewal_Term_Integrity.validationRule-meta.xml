@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Sa_Renewal_Term_Integrity</fullName>
+    <active>true</active>
+    <description>Auto renew needs 30 to 180 notice days and an end date. Minimum terms by type (Subscription 12 months, Licensing 36, Support 6). Contract number format SA-AAA-NNNN-NN once out of Draft. Repricing over 20 percent needs legal approval.</description>
+    <errorConditionFormula>OR(
+  /* branch 1: auto renew needs an end date and 30 to 180 days of notice */
+  AND(
+    Auto_Renew__c,
+    OR(
+      ISBLANK(End_Date__c),
+      ISBLANK(Renewal_Notice_Days__c),
+      Renewal_Notice_Days__c &lt; 30,
+      Renewal_Notice_Days__c &gt; 180
+    )
+  ),
+
+  /* branch 2: notice days make no sense without auto renew */
+  AND(
+    NOT(Auto_Renew__c),
+    NOT(ISBLANK(Renewal_Notice_Days__c)),
+    Renewal_Notice_Days__c &gt; 0
+  ),
+
+  /* branch 3: the notice window cannot open before the agreement starts */
+  AND(
+    Auto_Renew__c,
+    NOT(ISBLANK(Start_Date__c)),
+    NOT(ISBLANK(End_Date__c)),
+    NOT(ISBLANK(Renewal_Notice_Days__c)),
+    (End_Date__c - Renewal_Notice_Days__c) &lt; Start_Date__c
+  ),
+
+  /* branch 4: minimum term by agreement type */
+  AND(
+    NOT(ISBLANK(Start_Date__c)),
+    NOT(ISBLANK(End_Date__c)),
+    End_Date__c &lt;
+      CASE(TEXT(Agreement_Type__c),
+        'Subscription', ADDMONTHS(Start_Date__c, 12),
+        'Licensing', ADDMONTHS(Start_Date__c, 36),
+        'Support', ADDMONTHS(Start_Date__c, 6),
+        Start_Date__c
+      )
+  ),
+
+  /* branch 5: contract number format once the agreement leaves Draft,
+     for example SA-EMA-2041-07 */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    OR(
+      ISBLANK(Contract_Number__c),
+      NOT(REGEX(Contract_Number__c, 'SA-[A-Z]{3}-[0-9]{4}-[0-9]{2}'))
+    )
+  ),
+
+  /* branch 6: one-time billing is for consulting only; monthly billing
+     needs at least 12,000 of annual value */
+  AND(
+    ISPICKVAL(Billing_Frequency__c, 'One-Time'),
+    NOT(ISPICKVAL(Agreement_Type__c, 'Consulting'))
+  ),
+  AND(
+    ISPICKVAL(Billing_Frequency__c, 'Monthly'),
+    Annual_Value__c &lt; 12000
+  ),
+
+  /* branch 7: an Active agreement may only be extended, never shortened,
+     except by an administrator */
+  AND(
+    NOT(ISNEW()),
+    ISPICKVAL(Status__c, 'Active'),
+    ISPICKVAL(PRIORVALUE(Status__c), 'Active'),
+    ISCHANGED(End_Date__c),
+    NOT(ISBLANK(PRIORVALUE(End_Date__c))),
+    End_Date__c &lt; PRIORVALUE(End_Date__c),
+    $Profile.Name &lt;&gt; 'System Administrator'
+  ),
+
+  /* branch 8: repricing by more than 20 percent needs legal approval */
+  AND(
+    NOT(ISNEW()),
+    ISCHANGED(Annual_Value__c),
+    NOT(ISBLANK(PRIORVALUE(Annual_Value__c))),
+    PRIORVALUE(Annual_Value__c) &gt; 0,
+    ABS(Annual_Value__c - PRIORVALUE(Annual_Value__c)) / PRIORVALUE(Annual_Value__c) &gt; 0.2,
+    NOT(Legal_Approved__c)
+  ),
+
+  /* branch 9: prospects cannot hold an Active agreement */
+  AND(
+    ISPICKVAL(Status__c, 'Active'),
+    ISPICKVAL(Account__r.Type, 'Prospect')
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Renewal_Notice_Days__c</errorDisplayField>
+    <errorMessage>Renewal or term is not valid. Auto renew needs an end date and 30 to 180 notice days, the term must meet the minimum for its type, the contract number must look like SA-AAA-NNNN-NN, and repricing over 20 percent needs legal approval.</errorMessage>
+</ValidationRule>

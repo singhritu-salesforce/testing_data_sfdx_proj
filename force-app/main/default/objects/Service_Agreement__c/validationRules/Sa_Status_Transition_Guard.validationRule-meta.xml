@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Sa_Status_Transition_Guard</fullName>
+    <active>true</active>
+    <description>Enforces the agreement lifecycle: Draft to Under Review to Active to Expired or Terminated, with Under Review able to return to Draft. Admins bypass the path. Legal sign-off, expiry date and profile checks apply on the way.</description>
+    <errorConditionFormula>OR(
+  /* branch 1: brand new agreements always start in Draft (admins may load
+     historical data in any status) */
+  AND(
+    ISNEW(),
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    $Profile.Name &lt;&gt; 'System Administrator'
+  ),
+
+  /* branch 2: only legal moves between statuses. The inner CASE returns 1
+     for an allowed target, the outer CASE picks the row by prior status.
+     Expired and Terminated are dead ends. */
+  AND(
+    NOT(ISNEW()),
+    ISCHANGED(Status__c),
+    $Profile.Name &lt;&gt; 'System Administrator',
+    CASE(TEXT(PRIORVALUE(Status__c)),
+      'Draft', CASE(TEXT(Status__c), 'Under Review', 1, 0),
+      'Under Review', CASE(TEXT(Status__c), 'Draft', 1, 'Active', 1, 0),
+      'Active', CASE(TEXT(Status__c), 'Expired', 1, 'Terminated', 1, 0),
+      0
+    ) = 0
+  ),
+
+  /* branch 3: large agreements need legal sign-off to go Active */
+  AND(
+    ISPICKVAL(Status__c, 'Active'),
+    OR(ISNEW(), ISCHANGED(Status__c)),
+    Annual_Value__c &gt; 250000,
+    NOT(Legal_Approved__c)
+  ),
+
+  /* branch 4: Expired only makes sense once the end date has passed */
+  AND(
+    ISPICKVAL(Status__c, 'Expired'),
+    OR(
+      ISBLANK(End_Date__c),
+      End_Date__c &gt; TODAY()
+    )
+  ),
+
+  /* branch 5: only administrators and contract managers can terminate */
+  AND(
+    ISPICKVAL(Status__c, 'Terminated'),
+    NOT(ISNEW()),
+    ISCHANGED(Status__c),
+    NOT(
+      OR(
+        $Profile.Name = 'System Administrator',
+        $Profile.Name = 'Contract Manager'
+      )
+    )
+  ),
+
+  /* branch 6: the account cannot be swapped while under review or live */
+  AND(
+    NOT(ISNEW()),
+    ISCHANGED(Account__c),
+    OR(
+      ISPICKVAL(Status__c, 'Active'),
+      ISPICKVAL(Status__c, 'Under Review')
+    )
+  )
+)</errorConditionFormula>
+    <errorMessage>Status change rejected.&#10;&#10;Allowed path:&#10;  Draft -> Under Review -> Active -> Expired or Terminated&#10;  Under Review can go back to Draft&#10;&#10;Also required: legal approval above 250,000, a past end date for Expired, and Contract Manager rights to Terminate.</errorMessage>
+</ValidationRule>

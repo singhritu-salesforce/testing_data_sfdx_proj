@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Acc_Enterprise_Profile_Gate</fullName>
+    <active>true</active>
+    <description>Account hygiene: public companies need a ticker, revenue per head must be plausible, direct customers over 50M need 100 plus staff, postal codes match the country, Hot rating needs phone and website, and demoting a direct customer is restricted.</description>
+    <errorConditionFormula>OR(
+  /* branch 1: public companies need an exchange ticker, 1 to 5 capitals,
+     optional share class suffix such as BRK.B */
+  AND(
+    ISPICKVAL(Ownership, 'Public'),
+    OR(
+      ISBLANK(TickerSymbol),
+      NOT(REGEX(TickerSymbol, '[A-Z]{1,5}([.][A-Z])?'))
+    )
+  ),
+
+  /* branch 2: revenue per employee above 5,000,000 is almost surely a
+     data entry slip */
+  IF(
+    AND(NOT(ISBLANK(AnnualRevenue)), NOT(ISBLANK(NumberOfEmployees)), NumberOfEmployees &gt; 0),
+    AnnualRevenue / NumberOfEmployees &gt; 5000000,
+    FALSE
+  ),
+
+  /* branch 3: big direct customers must have a plausible headcount */
+  AND(
+    ISPICKVAL(Type, 'Customer - Direct'),
+    AnnualRevenue &gt;= 50000000,
+    OR(
+      ISBLANK(NumberOfEmployees),
+      NumberOfEmployees &lt; 100
+    )
+  ),
+
+  /* branch 4: billing postal code must fit the billing country.
+     Unknown countries pass. CASE returns 1 for a valid code. */
+  AND(
+    NOT(ISBLANK(BillingPostalCode)),
+    CASE(UPPER(BillingCountry),
+      'UNITED STATES', IF(REGEX(BillingPostalCode, '[0-9]{5}(-[0-9]{4})?'), 1, 0),
+      'USA', IF(REGEX(BillingPostalCode, '[0-9]{5}(-[0-9]{4})?'), 1, 0),
+      'CANADA', IF(REGEX(UPPER(BillingPostalCode), '[ABCEGHJ-NPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z] ?[0-9][ABCEGHJ-NPRSTV-Z][0-9]'), 1, 0),
+      'UNITED KINGDOM', IF(REGEX(UPPER(BillingPostalCode), '[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}'), 1, 0),
+      'GERMANY', IF(REGEX(BillingPostalCode, '[0-9]{5}'), 1, 0),
+      1
+    ) = 0
+  ),
+
+  /* branch 5: a Hot rating needs a way to reach the account */
+  AND(
+    ISPICKVAL(Rating, 'Hot'),
+    OR(ISBLANK(Phone), ISBLANK(Website))
+  ),
+
+  /* branch 6: only administrators and Sales Operations can move an
+     account away from Customer - Direct */
+  AND(
+    NOT(ISNEW()),
+    ISCHANGED(Type),
+    ISPICKVAL(PRIORVALUE(Type), 'Customer - Direct'),
+    NOT(ISPICKVAL(Type, 'Customer - Direct')),
+    NOT(
+      OR(
+        $Profile.Name = 'System Administrator',
+        $Profile.Name = 'Sales Operations'
+      )
+    )
+  ),
+
+  /* branch 7: a direct customer cannot sit under a prospect parent */
+  AND(
+    NOT(ISBLANK(ParentId)),
+    ISPICKVAL(Type, 'Customer - Direct'),
+    ISPICKVAL(Parent.Type, 'Prospect')
+  )
+)</errorConditionFormula>
+    <errorMessage>Account profile is not valid. Public companies need a ticker, headcount must fit revenue, the postal code must match the billing country, Hot accounts need phone and website, and only admins or Sales Operations can demote a direct customer.</errorMessage>
+</ValidationRule>

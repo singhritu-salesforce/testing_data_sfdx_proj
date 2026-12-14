@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Payment_Terms_Matrix</fullName>
+    <active>true</active>
+    <description>Issued invoices must name payment terms, and the due date must match them within a 3 day grace (0 for Due On Receipt). Government accounts cap at Net 30, discounts respect the agreement cap, and due dates cannot fall on a weekend.</description>
+    <errorConditionFormula>AND(
+  /* drafts and voids are never policed by this rule */
+  NOT(ISPICKVAL(Status__c, 'Draft')),
+  NOT(ISPICKVAL(Status__c, 'Void')),
+  OR(
+    /* branch 1: an issued invoice must carry payment terms */
+    ISPICKVAL(Payment_Terms__c, ''),
+
+    /* branch 2: due date must equal invoice date plus the term length.
+       Due On Receipt allows no drift, every other term allows 3 days. */
+    AND(
+      NOT(ISPICKVAL(Payment_Terms__c, '')),
+      NOT(ISBLANK(Invoice_Date__c)),
+      NOT(ISBLANK(Due_Date__c)),
+      ABS(
+        (Due_Date__c - Invoice_Date__c) -
+        CASE(TEXT(Payment_Terms__c),
+          'Due On Receipt', 0,
+          'Net 15', 15,
+          'Net 30', 30,
+          'Net 45', 45,
+          'Net 60', 60,
+          0
+        )
+      ) &gt; IF(ISPICKVAL(Payment_Terms__c, 'Due On Receipt'), 0, 3)
+    ),
+
+    /* branch 3: long terms are not offered when the parent agreement
+       belongs to a Government account (two hops: agreement, then account) */
+    AND(
+      OR(
+        ISPICKVAL(Payment_Terms__c, 'Net 45'),
+        ISPICKVAL(Payment_Terms__c, 'Net 60')
+      ),
+      ISPICKVAL(Service_Agreement__r.Account__r.Industry, 'Government')
+    ),
+
+    /* branch 4: no weekend due dates (1900-01-07 was a Sunday, so
+       MOD 0 is Sunday and MOD 6 is Saturday) except Due On Receipt */
+    AND(
+      NOT(ISBLANK(Due_Date__c)),
+      NOT(ISPICKVAL(Payment_Terms__c, 'Due On Receipt')),
+      OR(
+        MOD(Due_Date__c - DATE(1900, 1, 7), 7) = 0,
+        MOD(Due_Date__c - DATE(1900, 1, 7), 7) = 6
+      )
+    ),
+
+    /* branch 5: discount may not exceed the cap on the parent agreement */
+    Discount_Percent__c &gt; BLANKVALUE(Service_Agreement__r.Max_Discount_Percent__c, 0),
+
+    /* branch 6: a Sent invoice more than 30 days past due should have been
+       moved to Overdue */
+    AND(
+      ISPICKVAL(Status__c, 'Sent'),
+      NOT(ISBLANK(Due_Date__c)),
+      TODAY() - Due_Date__c &gt; 30
+    )
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Payment_Terms__c</errorDisplayField>
+    <errorMessage>Payment terms do not match this invoice. Check that terms are set, the due date follows them (3 days grace, none for Due On Receipt), Government accounts stay at Net 30 or less, the discount is within the agreement cap, and the due date is a weekday.</errorMessage>
+</ValidationRule>

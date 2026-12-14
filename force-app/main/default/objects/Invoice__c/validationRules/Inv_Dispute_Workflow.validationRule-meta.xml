@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Dispute_Workflow</fullName>
+    <active>false</active>
+    <description>Draft rule, inactive. Disputes need a real reason of 20 or more characters with no markup, only on Sent or Overdue invoices, raised within 60 days of the due date. Clearing a dispute keeps the reason. R&amp;D and Q&amp;A tagged disputes need an approval level.</description>
+    <errorConditionFormula>/* Uses the &amp;&amp; and || operators on purpose, mixed with function style.
+   XML note: ampersand, less-than and greater-than are entity-escaped in this file. */
+OR(
+  /* branch 1: the reason must be real text: at least 20 characters, not a
+     throwaway word, and free of markup or injection style fragments */
+  (Is_Disputed__c &amp;&amp; (
+      BLANKVALUE(Dispute_Reason__c, '') = '' ||
+      LEN(TRIM(Dispute_Reason__c)) &lt; 20 ||
+      REGEX(LOWER(TRIM(Dispute_Reason__c)), '^(n/?a|none|tbd|test|no reason|[.\\-_ ]+)$') ||
+      CONTAINS(Dispute_Reason__c, '&lt;') ||
+      CONTAINS(Dispute_Reason__c, '&gt;') ||
+      CONTAINS(Dispute_Reason__c, '&amp;#') ||
+      CONTAINS(Dispute_Reason__c, '&quot;--')
+  )),
+
+  /* branch 2: only issued invoices can be disputed */
+  (Is_Disputed__c &amp;&amp; NOT(OR(ISPICKVAL(Status__c, 'Sent'), ISPICKVAL(Status__c, 'Overdue')))),
+
+  /* branch 3: the dispute must be raised within 60 days of the due date */
+  (ISCHANGED(Is_Disputed__c) &amp;&amp; Is_Disputed__c &amp;&amp;
+   NOT(ISBLANK(Due_Date__c)) &amp;&amp; (TODAY() - Due_Date__c) &gt; 60),
+
+  /* branch 4: clearing a dispute must keep the reason for the audit trail */
+  (NOT(ISNEW()) &amp;&amp; ISCHANGED(Is_Disputed__c) &amp;&amp;
+   PRIORVALUE(Is_Disputed__c) &amp;&amp; NOT(Is_Disputed__c) &amp;&amp; ISBLANK(Dispute_Reason__c)),
+
+  /* branch 5: R&amp;D and Q&amp;A tagged disputes escalate, so they need a level */
+  (Is_Disputed__c &amp;&amp;
+   (CONTAINS(Dispute_Reason__c, 'R&amp;D') || BEGINS(Dispute_Reason__c, 'Q&amp;A:')) &amp;&amp;
+   (ISPICKVAL(Approval_Level__c, 'None') || ISPICKVAL(Approval_Level__c, '')))
+)</errorConditionFormula>
+    <errorDisplayField>Dispute_Reason__c</errorDisplayField>
+    <errorMessage>Dispute rejected. A reason of at least 20 characters with no &lt; &gt; or &amp;# is required, only Sent or Overdue invoices can be disputed within 60 days of the due date, and R&amp;D / Q&amp;A disputes need an approval level.</errorMessage>
+</ValidationRule>

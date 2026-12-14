@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Currency_Region_Fit</fullName>
+    <active>false</active>
+    <errorConditionFormula>OR(
+  /* region decides which currencies are allowed.
+     NA: USD. EMEA: EUR, GBP, USD. APAC: JPY, INR, USD. LATAM: USD. */
+  AND(
+    NOT(ISPICKVAL(Region__c, '')),
+    NOT(ISPICKVAL(Currency_Code__c, '')),
+    CASE(TEXT(Region__c),
+      'NA', CASE(TEXT(Currency_Code__c), 'USD', 1, 0),
+      'EMEA', CASE(TEXT(Currency_Code__c), 'EUR', 1, 'GBP', 1, 'USD', 1, 0),
+      'APAC', CASE(TEXT(Currency_Code__c), 'JPY', 1, 'INR', 1, 'USD', 1, 0),
+      'LATAM', CASE(TEXT(Currency_Code__c), 'USD', 1, 0),
+      0
+    ) = 0
+  ),
+
+  /* yen has no minor unit, so whole amounts only */
+  AND(
+    ISPICKVAL(Currency_Code__c, 'JPY'),
+    NOT(ISBLANK(Amount__c)),
+    Amount__c &lt;&gt; ROUND(Amount__c, 0)
+  ),
+
+  /* NA region must bill an account in a North American country */
+  AND(
+    ISPICKVAL(Region__c, 'NA'),
+    NOT(ISBLANK(Service_Agreement__r.Account__r.BillingCountry)),
+    CASE(UPPER(Service_Agreement__r.Account__r.BillingCountry),
+      'UNITED STATES', 1,
+      'USA', 1,
+      'US', 1,
+      'CANADA', 1,
+      'MEXICO', 1,
+      0
+    ) = 0
+  ),
+
+  /* new invoices cannot be backdated by more than 90 days */
+  AND(
+    ISNEW(),
+    NOT(ISBLANK(Invoice_Date__c)),
+    Invoice_Date__c &lt; TODAY() - 90
+  ),
+
+  /* currency is locked once the invoice leaves Draft */
+  AND(
+    NOT(ISNEW()),
+    ISCHANGED(Currency_Code__c),
+    NOT(ISPICKVAL(PRIORVALUE(Status__c), 'Draft'))
+  ),
+
+  /* invoice date must sit inside the agreement window, with a 30 day
+     tail after the end date for late billing */
+  AND(
+    NOT(ISBLANK(Invoice_Date__c)),
+    NOT(ISBLANK(Service_Agreement__r.Start_Date__c)),
+    OR(
+      Invoice_Date__c &lt; Service_Agreement__r.Start_Date__c,
+      AND(
+        NOT(ISBLANK(Service_Agreement__r.End_Date__c)),
+        Invoice_Date__c &gt; Service_Agreement__r.End_Date__c + 30
+      )
+    )
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Currency_Code__c</errorDisplayField>
+    <errorMessage>Currency or date does not fit the region or agreement. Check the currency is allowed for the region, JPY has whole amounts, NA bills North American accounts, the invoice date is within the agreement window and currency is not changed after Draft.</errorMessage>
+</ValidationRule>

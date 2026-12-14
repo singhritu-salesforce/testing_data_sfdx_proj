@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inv_Approval_Escalation</fullName>
+    <active>true</active>
+    <description>Amount bands need an approval level: over 5,000 Manager, 25,000 Director, 100,000 VP, 250,000 CFO. Approver must be active and cannot be the editor (admins excepted). Level cannot be lowered after the invoice leaves Draft. Invoice_Override bypasses.</description>
+    <errorConditionFormula>AND(
+  /* drafts and voids need no approval; the override permission skips all */
+  NOT(ISPICKVAL(Status__c, 'Draft')),
+  NOT(ISPICKVAL(Status__c, 'Void')),
+  NOT($Permission.Invoice_Override),
+  OR(
+    /* branch 1: approval level must cover the amount band whenever the
+       amount, status or level is touched.
+       rank: None/blank 0, Manager 1, Director 2, VP 3, CFO 4 */
+    AND(
+      OR(
+        ISNEW(),
+        ISCHANGED(Amount__c),
+        ISCHANGED(Status__c),
+        ISCHANGED(Approval_Level__c)
+      ),
+      CASE(TEXT(Approval_Level__c),
+        'Manager', 1,
+        'Director', 2,
+        'VP', 3,
+        'CFO', 4,
+        0
+      ) &lt;
+      IF(Amount__c &gt; 250000, 4,
+        IF(Amount__c &gt; 100000, 3,
+          IF(Amount__c &gt; 25000, 2,
+            IF(Amount__c &gt; 5000, 1, 0)
+          )
+        )
+      )
+    ),
+
+    /* branch 2: any level above None needs a named approver who is
+       still an active user */
+    AND(
+      NOT(ISPICKVAL(Approval_Level__c, 'None')),
+      NOT(ISPICKVAL(Approval_Level__c, '')),
+      OR(
+        ISBLANK(Approved_By__c),
+        NOT(Approved_By__r.IsActive)
+      )
+    ),
+
+    /* branch 3: nobody approves their own edit, unless they are an
+       administrator */
+    AND(
+      NOT(ISBLANK(Approved_By__c)),
+      Approved_By__c = $User.Id,
+      $Profile.Name &lt;&gt; 'System Administrator',
+      OR(ISNEW(), ISCHANGED(Approved_By__c))
+    ),
+
+    /* branch 4: once the invoice has left Draft the level can only go up */
+    AND(
+      NOT(ISNEW()),
+      ISCHANGED(Approval_Level__c),
+      NOT(ISPICKVAL(PRIORVALUE(Status__c), 'Draft')),
+      CASE(TEXT(Approval_Level__c), 'Manager', 1, 'Director', 2, 'VP', 3, 'CFO', 4, 0) &lt;
+      CASE(TEXT(PRIORVALUE(Approval_Level__c)), 'Manager', 1, 'Director', 2, 'VP', 3, 'CFO', 4, 0)
+    )
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Approval_Level__c</errorDisplayField>
+    <errorMessage>Approval is not valid. The level must cover the amount (5,000 Manager, 25,000 Director, 100,000 VP, 250,000 CFO), an active approver is required, you cannot approve your own change, and the level cannot be lowered after Draft.</errorMessage>
+</ValidationRule>

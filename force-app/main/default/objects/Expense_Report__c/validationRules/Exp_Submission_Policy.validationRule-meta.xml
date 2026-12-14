@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Exp_Submission_Policy</fullName>
+    <active>true</active>
+    <description>Expense filing policy: no future or pre-hire dates, 60 day filing window (90 for Travel), receipts scale with amount, cost center format, cash cap of 200, mileage only on Travel, and billable expenses need a live project that has an account.</description>
+    <errorConditionFormula>OR(
+  /* branch 1: date sanity. Not in the future, not before the employee was
+     hired, and not filed more than 30 days after they left */
+  Expense_Date__c &gt; TODAY(),
+  AND(
+    NOT(ISBLANK(Expense_Date__c)),
+    NOT(ISBLANK(Employee__r.Hire_Date__c)),
+    Expense_Date__c &lt; Employee__r.Hire_Date__c
+  ),
+  AND(
+    ISNEW(),
+    NOT(ISBLANK(Employee__r.Termination_Date__c)),
+    TODAY() &gt; Employee__r.Termination_Date__c + 30
+  ),
+
+  /* branch 2: once submitted the filing window applies.
+     Travel gets 90 days, everything else 60 */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    OR(
+      ISBLANK(Submitted_Date__c),
+      ISBLANK(Expense_Date__c),
+      Submitted_Date__c &lt; Expense_Date__c,
+      Submitted_Date__c - Expense_Date__c &gt; IF(ISPICKVAL(Category__c, 'Travel'), 90, 60)
+    )
+  ),
+
+  /* branch 3: receipts. Over 75 needs one, over 1,000 needs three, and
+     no single receipt may average more than 2,500 */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    Total_Amount__c &gt; 75,
+    BLANKVALUE(Receipt_Count__c, 0) &lt; IF(Total_Amount__c &gt; 1000, 3, 1)
+  ),
+  IF(
+    BLANKVALUE(Receipt_Count__c, 0) &gt; 0,
+    Total_Amount__c / Receipt_Count__c &gt; 2500,
+    FALSE
+  ),
+
+  /* branch 4: cost center such as CC-4821-NA once the report is filed */
+  AND(
+    NOT(ISPICKVAL(Status__c, 'Draft')),
+    OR(
+      ISBLANK(Cost_Center__c),
+      NOT(REGEX(Cost_Center__c, 'CC-[0-9]{4}-[A-Z]{2}'))
+    )
+  ),
+
+  /* branch 5: cash is capped at 200 */
+  AND(
+    ISPICKVAL(Payment_Method__c, 'Cash'),
+    Total_Amount__c &gt; 200
+  ),
+
+  /* branch 6: mileage belongs to Travel only, and the total must at least
+     cover mileage at 0.25 per km */
+  AND(
+    NOT(ISPICKVAL(Category__c, 'Travel')),
+    BLANKVALUE(Mileage_Km__c, 0) &gt; 0
+  ),
+  AND(
+    ISPICKVAL(Category__c, 'Travel'),
+    BLANKVALUE(Mileage_Km__c, 0) &gt; 0,
+    Total_Amount__c &lt; Mileage_Km__c * 0.25
+  ),
+
+  /* branch 7: billable expenses need a Planning or Active project that is
+     tied to an account */
+  AND(
+    Is_Billable__c,
+    OR(
+      ISBLANK(Project__c),
+      NOT(OR(
+        ISPICKVAL(Project__r.Status__c, 'Planning'),
+        ISPICKVAL(Project__r.Status__c, 'Active')
+      )),
+      ISBLANK(Project__r.Account__c)
+    )
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Expense_Date__c</errorDisplayField>
+    <errorMessage>Expense does not meet policy. Check the date, the filing window, receipts for the amount, the cost center format (CC-0000-XX), the cash cap of 200, mileage only on Travel, and that billable items use a Planning or Active project with an account.</errorMessage>
+</ValidationRule>

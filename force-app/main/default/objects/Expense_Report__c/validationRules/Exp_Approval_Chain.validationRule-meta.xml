@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Exp_Approval_Chain</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+  /* branch 1: Approved and Reimbursed need an approver who is still active */
+  AND(
+    OR(
+      ISPICKVAL(Status__c, 'Approved'),
+      ISPICKVAL(Status__c, 'Reimbursed')
+    ),
+    OR(
+      ISBLANK(Approved_By__c),
+      NOT(Approved_By__r.IsActive)
+    )
+  ),
+
+  /* branch 2: no self approval unless administrator */
+  AND(
+    NOT(ISBLANK(Approved_By__c)),
+    Approved_By__c = $User.Id,
+    OR(ISNEW(), ISCHANGED(Approved_By__c)),
+    $Profile.Name &lt;&gt; 'System Administrator'
+  ),
+
+  /* branch 3: the approval cap depends on employee grade.
+     Junior 1,000, Mid 2,500, Senior 5,000, Staff 7,500, Principal 10,000,
+     Director 25,000, unknown grade 500. Above the cap the approver must
+     hold a Director, VP or Chief title. */
+  AND(
+    ISPICKVAL(Status__c, 'Approved'),
+    OR(ISNEW(), ISCHANGED(Status__c)),
+    Total_Amount__c &gt;
+      CASE(TEXT(Employee__r.Grade__c),
+        'Junior', 1000,
+        'Mid', 2500,
+        'Senior', 5000,
+        'Staff', 7500,
+        'Principal', 10000,
+        'Director', 25000,
+        500
+      ),
+    NOT(
+      OR(
+        CONTAINS(UPPER(Approved_By__r.Title), 'DIRECTOR'),
+        CONTAINS(UPPER(Approved_By__r.Title), 'VP'),
+        CONTAINS(UPPER(Approved_By__r.Title), 'CHIEF')
+      )
+    )
+  ),
+
+  /* branch 4: Reimbursed is only reachable from Approved */
+  AND(
+    NOT(ISNEW()),
+    ISCHANGED(Status__c),
+    ISPICKVAL(Status__c, 'Reimbursed'),
+    NOT(ISPICKVAL(PRIORVALUE(Status__c), 'Approved'))
+  ),
+
+  /* branch 5: a rejection must explain itself */
+  AND(
+    ISPICKVAL(Status__c, 'Rejected'),
+    OR(
+      ISBLANK(Justification__c),
+      LEN(TRIM(Justification__c)) &lt; 15
+    )
+  ),
+
+  /* branch 6: money, category and employee are frozen after approval */
+  AND(
+    NOT(ISNEW()),
+    OR(
+      ISPICKVAL(PRIORVALUE(Status__c), 'Approved'),
+      ISPICKVAL(PRIORVALUE(Status__c), 'Reimbursed')
+    ),
+    OR(
+      ISCHANGED(Total_Amount__c),
+      ISCHANGED(Category__c),
+      ISCHANGED(Employee__c)
+    )
+  ),
+
+  /* branch 7: contractors are only reimbursed for billable costs */
+  AND(
+    ISPICKVAL(Status__c, 'Reimbursed'),
+    ISPICKVAL(Employee__r.Employment_Type__c, 'Contractor'),
+    NOT(Is_Billable__c)
+  ),
+
+  /* branch 8: no approval for staff who left more than 30 days ago */
+  AND(
+    ISPICKVAL(Status__c, 'Approved'),
+    OR(ISNEW(), ISCHANGED(Status__c)),
+    NOT(ISBLANK(Employee__r.Termination_Date__c)),
+    Employee__r.Termination_Date__c &lt; TODAY() - 30
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Approved_By__c</errorDisplayField>
+    <errorMessage>Approval chain broken.&#10;&#10;- Approved or Reimbursed needs an active approver (not yourself)&#10;- Amounts above the grade cap need a Director, VP or Chief approver&#10;- Reimbursed only follows Approved&#10;- Rejections need a reason&#10;- Approved reports are frozen</errorMessage>
+</ValidationRule>
