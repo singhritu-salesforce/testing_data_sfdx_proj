@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>Portal_Welcome</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Portal welcome</shortDescription>
+        <value>Welcome back. Track your invoices and shipments here.</value>
+    </labels>
+    <labels>
+        <fullName>Portal_Session_Timeout</fullName>
+        <categories>portal,security</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Portal session timeout</shortDescription>
+        <value>Your session expires in 5 minutes.</value>
+    </labels>
+</CustomLabels>

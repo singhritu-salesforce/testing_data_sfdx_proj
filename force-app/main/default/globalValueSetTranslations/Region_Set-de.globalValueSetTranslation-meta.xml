@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSetTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <valueTranslation>
+        <masterLabel>North_America</masterLabel>
+        <translation>Nordamerika</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>EMEA</masterLabel>
+        <translation>Europa, Naher Osten und Afrika</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>APAC</masterLabel>
+        <translation>Asien-Pazifik</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>LATAM</masterLabel>
+        <translation>Lateinamerika</translation>
+    </valueTranslation>
+</GlobalValueSetTranslation>

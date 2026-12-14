@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSetTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <valueTranslation>
+        <masterLabel>Manufacturing</masterLabel>
+        <translation>Fabrication</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>Healthcare</masterLabel>
+        <translation>Santé</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>Retail</masterLabel>
+        <translation>Commerce de détail</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>Finance</masterLabel>
+        <translation>Finance</translation>
+    </valueTranslation>
+    <valueTranslation>
+        <masterLabel>Public_Sector</masterLabel>
+        <translation>Secteur public</translation>
+    </valueTranslation>
+</GlobalValueSetTranslation>

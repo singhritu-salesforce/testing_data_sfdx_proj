@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkflowFieldUpdate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Expire_Agreement</fullName>
+    <description>Mark agreement expired after end date</description>
+    <field>Status__c</field>
+    <literalValue>Expired</literalValue>
+    <name>Expire Agreement</name>
+    <notifyAssignee>true</notifyAssignee>
+    <operation>Literal</operation>
+    <protected>false</protected>
+    <reevaluateOnChange>false</reevaluateOnChange>
+</WorkflowFieldUpdate>

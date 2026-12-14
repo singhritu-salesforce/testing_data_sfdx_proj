@@ -1,0 +1,141 @@
+config:
+  agent_label: "Expense Helper"
+  developer_name: "Expense_Helper"
+  description: "Employee agent that files, checks and explains expense reports."
+  agent_type: "AgentforceEmployeeAgent"
+
+system:
+  instructions: |
+    You help employees with expense reports.
+    Follow the expense policy. Ask for a justification on any report above 500.
+    Confirm before you submit a report.
+  messages:
+    welcome: "Hi. I can file an expense report or check one you already sent. What do you need?"
+    error: "Something went wrong with the expense system. Please try again."
+
+variables:
+  employee_id: mutable id
+    description: "Employee record of the person asking"
+  project_id: mutable id
+    description: "Project the expense is charged to"
+  expense_total: mutable number
+    description: "Total amount of the report"
+  expense_category: mutable string
+    description: "Category such as Travel or Meals"
+  needs_justification: mutable boolean
+    description: "True when the amount is above the policy limit"
+  report_status: mutable string
+    description: "Latest status of the report"
+  receipts: mutable list[string]
+    description: "Receipt names the employee mentioned"
+
+start_agent Expense_Entry:
+  label: "Expense Entry"
+  description: "Finds out whether the employee wants to file or check a report."
+  reasoning:
+    instructions: ->
+      | Ask if the employee wants to file a new report or check an existing one.
+      if @variables.employee_id is None:
+        | Ask for the employee id first.
+    actions:
+      go_file: @utils.transition to @subagent.File_Expense
+        description: "File a new expense report"
+      go_status: @utils.transition to @subagent.Check_Status
+        description: "Check an existing report"
+      go_policy: @utils.transition to @subagent.Policy_Questions
+        description: "Ask about expense policy"
+
+subagent File_Expense:
+  label: "File Expense"
+  description: "Collects the details and files the report through the submission flow."
+  actions:
+    Submit_Report:
+      label: "Submit Report"
+      description: "Run the expense report submission flow"
+      target: "flow://Expense_Report_Submission"
+      inputs:
+        recordId: id
+          label: "Project Id"
+      outputs:
+        result: string
+          label: "Result"
+  reasoning:
+    instructions: ->
+      if @variables.project_id is None:
+        | Ask which project the expense belongs to.
+      if @variables.expense_total > 500:
+        set @variables.needs_justification = True
+        | Remind the employee that a justification is required.
+      else:
+        set @variables.needs_justification = False
+      run @actions.Submit_Report
+        with recordId = @variables.project_id
+      | Confirm the submission to the employee.
+    actions:
+      submit: @actions.Submit_Report
+        description: "Submit the report"
+        available when @variables.project_id is not None
+      remember_total: @utils.setVariables
+        description: "Remember the total and category"
+        with expense_total = ...
+        with expense_category = ...
+      check_policy: @utils.transition to @subagent.Policy_Questions
+        description: "Check the policy first"
+
+subagent Check_Status:
+  label: "Check Status"
+  description: "Reads the approval status of a report."
+  actions:
+    Get_Report_Status:
+      label: "Get Report Status"
+      description: "Return status and approver for a report"
+      target: "apex://ExpenseStatusService"
+      inputs:
+        employee_id: id
+          label: "Employee Id"
+      outputs:
+        status: string
+          label: "Status"
+        approver: string
+          label: "Approver"
+  reasoning:
+    instructions: ->
+      run @actions.Get_Report_Status
+        with employee_id = @variables.employee_id
+        set @variables.report_status = @outputs.status
+      if @variables.report_status == "Rejected":
+        | Explain the report was rejected and offer to file a new one.
+        transition to @subagent.File_Expense
+      else:
+        | Tell the employee the current status.
+    actions:
+      status: @actions.Get_Report_Status
+        description: "Get the status"
+      done: @utils.end_session
+        description: "End the session"
+
+subagent Policy_Questions:
+  label: "Policy Questions"
+  description: "Answers expense policy questions from the policy library."
+  actions:
+    Search_Policy:
+      label: "Search Policy"
+      description: "Search approved expense policy articles"
+      target: "retriever://Expense_Policy_Retriever"
+      inputs:
+        query: string
+          label: "Query"
+      outputs:
+        answer: string
+          label: "Answer"
+  reasoning:
+    instructions: ->
+      | Answer only from the policy library.
+      | If nothing matches, say so and offer to connect the employee to finance.
+    actions:
+      search: @actions.Search_Policy
+        description: "Search the policy library"
+      back: @utils.transition to @subagent.File_Expense
+        description: "Go back to filing a report"
+      human: @utils.escalate
+        description: "Connect the employee to finance"

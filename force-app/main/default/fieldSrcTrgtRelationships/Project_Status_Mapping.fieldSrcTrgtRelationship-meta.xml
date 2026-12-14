@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FieldSrcTrgtRelationship xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel>Project Status Mapping</masterLabel>
+    <sourceField>Project__c.Status__c</sourceField>
+    <targetField>Service_Agreement__c.Status__c</targetField>
+</FieldSrcTrgtRelationship>

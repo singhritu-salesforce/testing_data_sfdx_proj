@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Total_Paid__c</fullName>
+    <label>Total Paid</label>
+    <precision>18</precision>
+    <scale>2</scale>
+    <summarizedField>Payment__c.Amount__c</summarizedField>
+    <summaryForeignKey>Payment__c.Invoice__c</summaryForeignKey>
+    <summaryOperation>sum</summaryOperation>
+    <type>Summary</type>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkflowAlert xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Closed_Won_Celebration</fullName>
+    <description>Tell the sales team a deal was won</description>
+    <protected>false</protected>
+    <recipients>
+        <recipient>SalesManager</recipient>
+        <type>role</type>
+    </recipients>
+    <senderType>CurrentUser</senderType>
+    <template>unfiled$public/Opportunity_Closed_Won</template>
+</WorkflowAlert>

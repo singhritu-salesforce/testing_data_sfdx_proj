@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>In_Transit_Shipments</fullName>
+    <columns>NAME</columns>
+    <columns>Tracking_Number__c</columns>
+    <columns>Carrier__c</columns>
+    <columns>Destination__c</columns>
+    <columns>Estimated_Arrival__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Status__c</field>
+        <operation>equals</operation>
+        <value>In Transit</value>
+    </filters>
+    <label>In Transit Shipments</label>
+</ListView>

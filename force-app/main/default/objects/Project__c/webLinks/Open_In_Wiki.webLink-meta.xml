@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Open_In_Wiki</fullName>
+    <availability>online</availability>
+    <displayType>link</displayType>
+    <linkType>url</linkType>
+    <masterLabel>Open in Wiki</masterLabel>
+    <openType>newWindow</openType>
+    <protected>false</protected>
+    <url>https://wiki.example.com/projects/{!Project__c.Code__c}</url>
+</WebLink>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>Expense_Receipt_Required</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Receipt required hint</shortDescription>
+        <value>Attach a receipt for any expense over 25 USD.</value>
+    </labels>
+</CustomLabels>

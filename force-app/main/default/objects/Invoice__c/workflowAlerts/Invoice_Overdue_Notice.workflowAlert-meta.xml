@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkflowAlert xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Invoice_Overdue_Notice</fullName>
+    <description>Notify the owner and billing role when an invoice is overdue</description>
+    <protected>false</protected>
+    <recipients>
+        <recipient>CFO</recipient>
+        <type>role</type>
+    </recipients>
+    <recipients>
+        <recipient>owner</recipient>
+        <type>owner</type>
+    </recipients>
+    <senderType>CurrentUser</senderType>
+    <template>unfiled$public/Invoice_Overdue</template>
+</WorkflowAlert>

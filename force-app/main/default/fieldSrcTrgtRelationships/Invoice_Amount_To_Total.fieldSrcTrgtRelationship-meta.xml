@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FieldSrcTrgtRelationship xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel>Invoice Amount to Total Amount</masterLabel>
+    <sourceField>Invoice__c.Amount__c</sourceField>
+    <targetField>Expense_Report__c.Total_Amount__c</targetField>
+</FieldSrcTrgtRelationship>

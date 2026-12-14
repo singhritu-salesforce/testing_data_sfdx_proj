@@ -1,0 +1,185 @@
+config:
+  agent_label: "Billing Assistant"
+  developer_name: "Billing_Assistant"
+  description: "Customer-facing agent that explains invoices, handles disputes and sets up invoice schedules."
+  agent_type: "AgentforceServiceAgent"
+  default_agent_user: "billing.agent@example.com"
+
+system:
+  instructions: |
+    You are the billing assistant for the finance team.
+    Never share invoice data before the customer is verified.
+    Never waive or change an amount. Send those requests to a finance specialist.
+  messages:
+    welcome: "Hello. I can help with invoices, payments and disputes. What do you need?"
+    error: "I could not finish that. Let me connect you to a finance specialist."
+
+variables:
+  EndUserId: linked string
+    source: @MessagingSession.MessagingEndUserId
+    description: "Messaging end user id"
+  ContactId: linked string
+    source: @MessagingEndUser.ContactId
+    description: "Contact for the current customer"
+  customer_verified: mutable boolean
+    description: "Set once the customer passed identity verification"
+  invoice_number: mutable string
+    description: "Invoice the customer is asking about"
+  invoice_status: mutable string
+    description: "Latest status of the invoice"
+  invoice_amount: mutable number
+    description: "Invoice amount in the invoice currency"
+  is_disputed: mutable boolean
+    description: "True when the customer disputes the invoice"
+  agreement_id: mutable id
+    description: "Service agreement behind the invoice"
+  dispute_attempts: mutable number
+    description: "Count of dispute requests in this session"
+
+start_agent Billing_Entry:
+  label: "Billing Entry"
+  description: "Greets the customer and routes the billing request."
+  reasoning:
+    instructions: ->
+      | Greet the customer.
+        Decide whether they need an invoice lookup, a dispute, or a payment schedule.
+      if @variables.customer_verified == False:
+        | Ask for the email on the account before anything else.
+    actions:
+      go_lookup: @utils.transition to @subagent.Invoice_Lookup
+        description: "Look up an invoice"
+      go_dispute: @utils.transition to @subagent.Dispute_Handling
+        description: "Dispute an invoice"
+      go_schedule: @utils.transition to @subagent.Payment_Schedule
+        description: "Set up an invoice schedule"
+      go_human: @utils.escalate
+        description: "Connect the customer to a finance specialist"
+
+subagent Invoice_Lookup:
+  label: "Invoice Lookup"
+  description: "Finds an invoice and explains its status and amount."
+  actions:
+    Get_Invoice:
+      label: "Get Invoice"
+      description: "Fetch status, amount and due date for an invoice"
+      target: "apex://InvoiceLookupService"
+      inputs:
+        invoice_number: string
+          label: "Invoice Number"
+      outputs:
+        status: string
+          label: "Status"
+        amount: currency
+          label: "Amount"
+        due_date: date
+          label: "Due Date"
+        agreement_id: id
+          label: "Agreement Id"
+  reasoning:
+    instructions: ->
+      if @variables.customer_verified == False:
+        | Verify the customer email before sharing any invoice data.
+      else:
+        run @actions.Get_Invoice
+          with invoice_number = @variables.invoice_number
+          set @variables.invoice_status = @outputs.status
+          set @variables.invoice_amount = @outputs.amount
+          set @variables.agreement_id = @outputs.agreement_id
+        | Tell the customer the status, amount and due date.
+      if @variables.invoice_status == "Overdue":
+        | Offer a payment schedule.
+        transition to @subagent.Payment_Schedule
+    actions:
+      lookup: @actions.Get_Invoice
+        description: "Get the invoice"
+      remember_invoice: @utils.setVariables
+        description: "Remember the invoice number the customer gave"
+        with invoice_number = ...
+      to_dispute: @utils.transition to @subagent.Dispute_Handling
+        description: "Dispute this invoice"
+
+subagent Dispute_Handling:
+  label: "Dispute Handling"
+  description: "Records an invoice dispute and escalates large amounts."
+  before_reasoning: ->
+    set @variables.dispute_attempts = @variables.dispute_attempts + 1
+  actions:
+    Flag_Dispute:
+      label: "Flag Dispute"
+      description: "Mark the invoice as disputed with a reason"
+      target: "apex://InvoiceDisputeService"
+      inputs:
+        invoice_number: string
+          label: "Invoice Number"
+        reason: string
+          label: "Reason"
+      outputs:
+        is_disputed: boolean
+          label: "Is Disputed"
+  reasoning:
+    instructions: ->
+      | Ask the customer why they dispute the invoice.
+      run @actions.Flag_Dispute
+        with invoice_number = @variables.invoice_number
+        with reason = ...
+        set @variables.is_disputed = @outputs.is_disputed
+      if @variables.invoice_amount > 10000:
+        | Tell the customer a finance specialist will review the dispute.
+        transition to @subagent.Specialist_Handoff
+      else:
+        | Confirm the dispute is logged.
+    actions:
+      flag: @actions.Flag_Dispute
+        description: "Flag the dispute"
+      done: @utils.end_session
+        description: "End the conversation when the customer is finished"
+
+subagent Payment_Schedule:
+  label: "Payment Schedule"
+  description: "Creates the next invoice for a service agreement from its billing frequency."
+  actions:
+    Create_Schedule:
+      label: "Create Schedule"
+      description: "Run the invoice schedule flow for the agreement"
+      target: "flow://Create_Invoice_Schedule"
+      inputs:
+        agreementId: id
+          label: "Agreement Id"
+        annualValue: currency
+          label: "Annual Value"
+        billingFrequency: string
+          label: "Billing Frequency"
+        startDate: date
+          label: "Start Date"
+      outputs:
+        isSuccess: boolean
+          label: "Is Success"
+        resultMessage: string
+          label: "Result Message"
+  reasoning:
+    instructions: ->
+      if @variables.agreement_id is None:
+        | Ask which service agreement the customer means.
+        transition to @subagent.Invoice_Lookup
+      run @actions.Create_Schedule
+        with agreementId = @variables.agreement_id
+        with annualValue = ...
+        with billingFrequency = ...
+        with startDate = ...
+      | Tell the customer the result.
+    actions:
+      schedule: @actions.Create_Schedule
+        description: "Create the schedule"
+        available when @variables.customer_verified == True
+      back: @utils.transition to @subagent.Invoice_Lookup
+        description: "Go back to invoice lookup"
+
+subagent Specialist_Handoff:
+  label: "Specialist Handoff"
+  description: "Hands the conversation to a finance specialist."
+  reasoning:
+    instructions: ->
+      | Apologize and tell the customer a specialist will take over.
+    actions:
+      handoff: @utils.escalate
+        description: "Escalate to a finance specialist"

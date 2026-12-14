@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkflowFieldUpdate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stamp_Submitted_Date</fullName>
+    <description>Stamp today on submission</description>
+    <field>Submitted_Date__c</field>
+    <formula>TODAY()</formula>
+    <name>Stamp Submitted Date</name>
+    <notifyAssignee>false</notifyAssignee>
+    <operation>Formula</operation>
+    <protected>false</protected>
+    <reevaluateOnChange>true</reevaluateOnChange>
+</WorkflowFieldUpdate>

@@ -1,0 +1,165 @@
+config:
+  agent_label: "Project Coordinator"
+  developer_name: "Project_Coordinator"
+  description: "Employee agent that reports project status, plans tasks and checks staffing. Uses the topic keyword."
+  agent_type: "AgentforceEmployeeAgent"
+
+system:
+  instructions: |
+    You help project managers keep delivery on track.
+    Use only project and task data returned by actions. Never guess dates or hours.
+  messages:
+    welcome: "Hi. Ask me about a project, its tasks or who is free to work on them."
+    error: "I could not read the project data. Please try again."
+
+variables:
+  project_id: mutable id
+    description: "Project the manager is working on"
+  project_status: mutable string
+    description: "Current status of the project"
+  completion_pct: mutable number
+    description: "Completion percentage of the project"
+  total_hours: mutable number
+    description: "Sum of estimated task hours"
+  at_risk: mutable boolean
+    description: "True when the project is behind plan"
+  open_tasks: mutable list[object]
+    description: "Tasks that are not done"
+  start_date: mutable date
+    description: "Project start date"
+
+start_agent Project_Entry:
+  label: "Project Entry"
+  description: "Works out which project and what the manager needs."
+  reasoning:
+    instructions: ->
+      | Greet the manager and ask which project they mean.
+      if @variables.project_id is None:
+        | Do not continue until a project is chosen.
+    actions:
+      go_status: @utils.transition to @topic.Project_Status
+        description: "Report project status"
+      go_tasks: @utils.transition to @topic.Task_Planning
+        description: "Plan or review tasks"
+      go_staffing: @utils.transition to @topic.Staffing_Check
+        description: "Check who is free"
+      go_billing: @connected_subagent.Billing_Agent
+        description: "Billing questions for this project"
+
+topic Project_Status:
+  label: "Project Status"
+  description: "Reads status and completion and flags risk."
+  actions:
+    Get_Project:
+      label: "Get Project"
+      description: "Return status, completion and start date"
+      target: "apex://ProjectStatusService"
+      inputs:
+        project_id: id
+          label: "Project Id"
+      outputs:
+        status: string
+          label: "Status"
+        completion: number
+          label: "Completion"
+        start_date: date
+          label: "Start Date"
+  reasoning:
+    instructions: ->
+      run @actions.Get_Project
+        with project_id = @variables.project_id
+        set @variables.project_status = @outputs.status
+        set @variables.completion_pct = @outputs.completion
+        set @variables.start_date = @outputs.start_date
+      if @variables.completion_pct < 50:
+        set @variables.at_risk = True
+        | Flag the project as at risk and explain why.
+        transition to @topic.Task_Planning
+      else:
+        | Report that the project is on track.
+    actions:
+      status: @actions.Get_Project
+        description: "Get project status"
+      to_tasks: @utils.transition to @topic.Task_Planning
+        description: "Review the tasks"
+
+topic Task_Planning:
+  label: "Task Planning"
+  description: "Lists open tasks and totals estimated hours."
+  before_reasoning: ->
+    if @variables.project_id is None:
+      transition to @topic.Project_Status
+  actions:
+    List_Open_Tasks:
+      label: "List Open Tasks"
+      description: "Return tasks that are not done and their estimated hours"
+      target: "apex://ProjectTaskService"
+      inputs:
+        project_id: id
+          label: "Project Id"
+      outputs:
+        tasks: list[object]
+          label: "Tasks"
+        total_hours: number
+          label: "Total Hours"
+    Summarize_Plan:
+      label: "Summarize Plan"
+      description: "Draft a short plan from the open tasks"
+      target: "prompt://Task_Plan_Template"
+      inputs:
+        tasks: list[object]
+          label: "Tasks"
+      outputs:
+        summary: string
+          label: "Summary"
+  reasoning:
+    instructions: ->
+      run @actions.List_Open_Tasks
+        with project_id = @variables.project_id
+        set @variables.open_tasks = @outputs.tasks
+        set @variables.total_hours = @outputs.total_hours
+      if @variables.total_hours > 200:
+        | Warn that the open work is large. Suggest checking staffing.
+        transition to @topic.Staffing_Check
+      else:
+        run @actions.Summarize_Plan
+          with tasks = @variables.open_tasks
+    actions:
+      list_tasks: @actions.List_Open_Tasks
+        description: "List open tasks"
+      plan: @actions.Summarize_Plan
+        description: "Summarize the plan"
+      back: @utils.transition to @topic.Project_Status
+        description: "Back to project status"
+
+topic Staffing_Check:
+  label: "Staffing Check"
+  description: "Finds employees with free capacity."
+  actions:
+    Find_Available_Staff:
+      label: "Find Available Staff"
+      description: "Return employees with capacity for the open work"
+      target: "apex://StaffAvailabilityService"
+      inputs:
+        hours_needed: number
+          label: "Hours Needed"
+      outputs:
+        staff_names: list[string]
+          label: "Staff Names"
+  reasoning:
+    instructions: ->
+      run @actions.Find_Available_Staff
+        with hours_needed = @variables.total_hours
+      | Share the names and let the manager decide.
+    actions:
+      find: @actions.Find_Available_Staff
+        description: "Find available staff"
+      done: @utils.end_session
+        description: "End the session"
+      human: @utils.escalate
+        description: "Connect to a resource manager"
+
+connected_subagent Billing_Agent:
+  target: "agent://Billing_Assistant"
+  label: "Billing Agent"
+  description: "Handles invoices and payments for the project."

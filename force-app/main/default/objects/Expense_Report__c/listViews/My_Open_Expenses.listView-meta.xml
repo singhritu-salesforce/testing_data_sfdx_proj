@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>My_Open_Expenses</fullName>
+    <columns>NAME</columns>
+    <columns>Category__c</columns>
+    <columns>Total_Amount__c</columns>
+    <columns>Submitted_Date__c</columns>
+    <columns>Status__c</columns>
+    <filterScope>Mine</filterScope>
+    <filters>
+        <field>Status__c</field>
+        <operation>notEqual</operation>
+        <value>Approved</value>
+    </filters>
+    <label>My Open Expenses</label>
+</ListView>

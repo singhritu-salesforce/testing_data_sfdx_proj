@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Pay_Online</fullName>
+    <availability>online</availability>
+    <displayType>massActionButton</displayType>
+    <linkType>url</linkType>
+    <masterLabel>Pay Online</masterLabel>
+    <openType>sidebar</openType>
+    <protected>false</protected>
+    <url>https://pay.example.com/checkout?inv={!Invoice__c.Name}&amp;amt={!Invoice__c.Amount__c}</url>
+</WebLink>

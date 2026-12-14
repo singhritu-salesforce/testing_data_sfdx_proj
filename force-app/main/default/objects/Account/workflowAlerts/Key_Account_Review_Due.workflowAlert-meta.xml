@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkflowAlert xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Key_Account_Review_Due</fullName>
+    <description>Remind the account owner that a key account review is due</description>
+    <protected>false</protected>
+    <recipients>
+        <recipient>accountOwner</recipient>
+        <type>accountOwner</type>
+    </recipients>
+    <senderType>CurrentUser</senderType>
+    <template>unfiled$public/Account_Review_Reminder</template>
+</WorkflowAlert>

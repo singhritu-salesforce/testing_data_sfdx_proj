@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkflowFieldUpdate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Mark_Invoice_Overdue</fullName>
+    <description>Set status to Overdue when past due</description>
+    <field>Status__c</field>
+    <literalValue>Overdue</literalValue>
+    <name>Mark Invoice Overdue</name>
+    <notifyAssignee>false</notifyAssignee>
+    <operation>Literal</operation>
+    <protected>false</protected>
+    <reevaluateOnChange>false</reevaluateOnChange>
+</WorkflowFieldUpdate>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FeatureParameterInteger xmlns="http://soap.sforce.com/2006/04/metadata">
+    <dataFlowDirection>LmoToSubscriber</dataFlowDirection>
+    <masterLabel>Max Invoice Lines</masterLabel>
+    <value>250</value>
+</FeatureParameterInteger>
